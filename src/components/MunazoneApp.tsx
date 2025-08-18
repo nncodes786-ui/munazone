@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+
+import React, { useState, useEffect } from 'react';
 import { Layout } from './Layout';
 import { AuthScreen } from './AuthScreen';
 import { VerificationScreen } from './VerificationScreen';
@@ -24,16 +25,42 @@ type Screen =
   | 'add-team-member'
   | 'subscription'
   | 'book-detail'
-  | 'generate-report';
+  | 'generate-report'
+  | 'profile-edit'
+  | 'business-settings'
+  | 'app-settings'
+  | 'book-settings'
+  | 'book-activity';
 
 export const MunazoneApp: React.FC = () => {
-  const { user, loading } = useAuth();
+  const { user, profile, loading } = useAuth();
   const [currentScreen, setCurrentScreen] = useState<Screen>('verification');
   const [activeTab, setActiveTab] = useState('cashbooks');
-  const [userData, setUserData] = useState({
-    fullName: '',
-    businessName: '',
-  });
+  const [selectedBook, setSelectedBook] = useState<{id: string, name: string} | null>(null);
+
+  // Determine the appropriate screen based on user and profile state
+  useEffect(() => {
+    if (!loading && user) {
+      if (!profile) {
+        // Profile doesn't exist, show profile setup
+        setCurrentScreen('profile-setup');
+      } else if (!profile.full_name) {
+        // Profile exists but incomplete, show profile setup
+        setCurrentScreen('profile-setup');
+      } else if (profile.business_name === null) {
+        // User indicated no business, go straight to dashboard
+        setCurrentScreen('dashboard');
+        setActiveTab('cashbooks');
+      } else if (!profile.business_name) {
+        // User has name but no business setup yet
+        setCurrentScreen('business-setup');
+      } else {
+        // Everything is set up, show dashboard
+        setCurrentScreen('dashboard');
+        setActiveTab('cashbooks');
+      }
+    }
+  }, [user, profile, loading]);
 
   // Show loading spinner while checking auth status
   if (loading) {
@@ -49,10 +76,7 @@ export const MunazoneApp: React.FC = () => {
     return <AuthScreen />;
   }
 
-  const handleNext = (screen: Screen, data?: any) => {
-    if (data) {
-      setUserData(prev => ({ ...prev, ...data }));
-    }
+  const handleNext = (screen: Screen) => {
     setCurrentScreen(screen);
   };
 
@@ -80,7 +104,14 @@ export const MunazoneApp: React.FC = () => {
 
   if (currentScreen === 'profile-setup') {
     return (
-      <ProfileSetupScreen onNext={() => handleNext('business-setup')} />
+      <ProfileSetupScreen onNext={() => {
+        // Check if user needs business setup or can go to dashboard
+        if (profile?.business_name === null) {
+          handleNext('dashboard');
+        } else {
+          handleNext('business-setup');
+        }
+      }} />
     );
   }
 
@@ -106,11 +137,59 @@ export const MunazoneApp: React.FC = () => {
   }
 
   if (currentScreen === 'book-detail') {
-    return <BookDetailScreen onBack={() => handleNext('dashboard')} />;
+    return <BookDetailScreen 
+      bookId={selectedBook?.id || ''} 
+      bookName={selectedBook?.name || 'Book'} 
+      onBack={() => handleNext('dashboard')}
+      onViewReports={() => handleNext('generate-report')}
+      onBookSettings={() => handleNext('book-settings')}
+      onBookActivity={() => handleNext('book-activity')}
+    />;
   }
 
   if (currentScreen === 'generate-report') {
     return <GenerateReportScreen onBack={() => handleNext('book-detail')} />;
+  }
+
+  if (currentScreen === 'profile-edit') {
+    return <ProfileSetupScreen onNext={() => handleNext('settings')} />;
+  }
+
+  if (currentScreen === 'business-settings') {
+    return <BusinessSetupScreen onNext={() => handleNext('settings')} onBack={() => handleNext('settings')} />;
+  }
+
+  if (currentScreen === 'app-settings') {
+    return (
+      <div className="min-h-screen bg-gray-50">
+        <div className="p-6">
+          <h1 className="text-2xl font-bold mb-4">App Settings</h1>
+          <p className="text-gray-600">Coming soon...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (currentScreen === 'book-settings') {
+    return (
+      <div className="min-h-screen bg-gray-50">
+        <div className="p-6">
+          <h1 className="text-2xl font-bold mb-4">Book Settings</h1>
+          <p className="text-gray-600">Coming soon...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (currentScreen === 'book-activity') {
+    return (
+      <div className="min-h-screen bg-gray-50">
+        <div className="p-6">
+          <h1 className="text-2xl font-bold mb-4">Book Activity</h1>
+          <p className="text-gray-600">Coming soon...</p>
+        </div>
+      </div>
+    );
   }
 
   // Main app screens with layout
@@ -118,14 +197,22 @@ export const MunazoneApp: React.FC = () => {
     <Layout activeTab={activeTab} onTabChange={handleTabChange}>
       {currentScreen === 'dashboard' && (
         <DashboardScreen 
-          businessName={userData.businessName}
-          onOpenBook={() => handleNext('book-detail')}
+          businessName={profile?.business_name || profile?.full_name || 'Your Business'}
+          onOpenBook={(bookId: string, bookName: string) => {
+            setSelectedBook({ id: bookId, name: bookName });
+            handleNext('book-detail');
+          }}
           onSubscribe={() => handleNext('subscription')}
         />
       )}
       {currentScreen === 'help' && <HelpSupportScreen />}
       {currentScreen === 'settings' && (
-        <SettingsScreen onAddTeamMember={() => handleNext('add-team-member')} />
+        <SettingsScreen 
+          onAddTeamMember={() => handleNext('add-team-member')}
+          onProfile={() => handleNext('profile-edit')}
+          onBusinessSettings={() => handleNext('business-settings')}
+          onAppSettings={() => handleNext('app-settings')}
+        />
       )}
     </Layout>
   );

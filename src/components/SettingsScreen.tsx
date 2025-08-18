@@ -16,9 +16,17 @@ import { useAuth } from '@/hooks/useAuth';
 
 interface SettingsScreenProps {
   onAddTeamMember?: () => void;
+  onProfile?: () => void;
+  onBusinessSettings?: () => void;
+  onAppSettings?: () => void;
 }
 
-export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onAddTeamMember }) => {
+export const SettingsScreen: React.FC<SettingsScreenProps> = ({ 
+  onAddTeamMember,
+  onProfile,
+  onBusinessSettings,
+  onAppSettings 
+}) => {
   const { signOut } = useAuth();
   const settingsItems = [
     {
@@ -89,7 +97,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onAddTeamMember 
               <Card 
                 key={item.id} 
                 className="p-4 cursor-pointer hover:bg-gray-50" 
-                onClick={item.id === 'business-team' ? onAddTeamMember : undefined}
+                onClick={() => {
+                  if (item.id === 'business-team') onAddTeamMember?.();
+                  else if (item.id === 'business-settings') onBusinessSettings?.();
+                }}
               >
                 <div className="flex items-center space-x-4">
                   <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center">
@@ -113,7 +124,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onAddTeamMember 
             {settingsItems.filter(item => item.category === 'general').map((item) => {
               const Icon = item.icon;
               return (
-                <Card key={item.id} className="p-4">
+                <Card 
+                  key={item.id} 
+                  className="p-4 cursor-pointer hover:bg-gray-50"
+                  onClick={() => {
+                    if (item.id === 'profile') onProfile?.();
+                    else if (item.id === 'app-settings') onAppSettings?.();
+                    // Add handlers for other items as needed
+                  }}
+                >
                   <div className="flex items-center space-x-4">
                     <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center">
                       <Icon className="w-6 h-6 text-primary" />

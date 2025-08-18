@@ -14,6 +14,198 @@ export type Database = {
   }
   public: {
     Tables: {
+      book_shares: {
+        Row: {
+          book_id: string
+          created_at: string
+          id: string
+          owner_id: string
+          permission: string
+          shared_with_email: string
+        }
+        Insert: {
+          book_id: string
+          created_at?: string
+          id?: string
+          owner_id: string
+          permission?: string
+          shared_with_email: string
+        }
+        Update: {
+          book_id?: string
+          created_at?: string
+          id?: string
+          owner_id?: string
+          permission?: string
+          shared_with_email?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "book_shares_book_id_fkey"
+            columns: ["book_id"]
+            isOneToOne: false
+            referencedRelation: "books"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      books: {
+        Row: {
+          business_id: string | null
+          created_at: string
+          currency: string
+          description: string | null
+          id: string
+          name: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          business_id?: string | null
+          created_at?: string
+          currency?: string
+          description?: string | null
+          id?: string
+          name: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          business_id?: string | null
+          created_at?: string
+          currency?: string
+          description?: string | null
+          id?: string
+          name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      businesses: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          name: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          name: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      entries: {
+        Row: {
+          amount: number
+          book_id: string
+          business_id: string | null
+          category: string | null
+          created_at: string
+          date: string
+          description: string | null
+          id: string
+          image_url: string | null
+          time: string | null
+          type: string
+          updated_at: string
+          user_id: string
+          voice_note_url: string | null
+        }
+        Insert: {
+          amount: number
+          book_id: string
+          business_id?: string | null
+          category?: string | null
+          created_at?: string
+          date?: string
+          description?: string | null
+          id?: string
+          image_url?: string | null
+          time?: string | null
+          type: string
+          updated_at?: string
+          user_id: string
+          voice_note_url?: string | null
+        }
+        Update: {
+          amount?: number
+          book_id?: string
+          business_id?: string | null
+          category?: string | null
+          created_at?: string
+          date?: string
+          description?: string | null
+          id?: string
+          image_url?: string | null
+          time?: string | null
+          type?: string
+          updated_at?: string
+          user_id?: string
+          voice_note_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "entries_book_id_fkey"
+            columns: ["book_id"]
+            isOneToOne: false
+            referencedRelation: "books"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      entry_history: {
+        Row: {
+          changed_at: string
+          entry_id: string
+          field_name: string
+          id: string
+          new_value: string | null
+          old_value: string | null
+          user_id: string
+        }
+        Insert: {
+          changed_at?: string
+          entry_id: string
+          field_name: string
+          id?: string
+          new_value?: string | null
+          old_value?: string | null
+          user_id: string
+        }
+        Update: {
+          changed_at?: string
+          entry_id?: string
+          field_name?: string
+          id?: string
+          new_value?: string | null
+          old_value?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "entry_history_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           business_name: string | null

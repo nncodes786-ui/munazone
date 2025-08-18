@@ -13,22 +13,36 @@ import {
   Settings,
   Activity,
   Trash2,
-  FileSpreadsheet
+  FileSpreadsheet,
+  Calendar,
+  DollarSign
 } from 'lucide-react';
+import { useBookEntries } from '@/hooks/useBooks';
+import { AddEntryDialog } from './AddEntryDialog';
+import { EditEntryDialog } from './EditEntryDialog';
+import { ShareBookDialog } from './ShareBookDialog';
+import { format } from 'date-fns';
 
 interface BookDetailScreenProps {
+  bookId: string;
+  bookName: string;
   onBack: () => void;
-  bookName?: string;
+  onViewReports?: () => void;
+  onBookSettings?: () => void;
+  onBookActivity?: () => void;
 }
 
 export const BookDetailScreen: React.FC<BookDetailScreenProps> = ({ 
+  bookId,
+  bookName,
   onBack,
-  bookName = "Business Book"
+  onViewReports,
+  onBookSettings,
+  onBookActivity
 }) => {
   const [showMenu, setShowMenu] = useState(false);
-  const [balance] = useState(0);
-  const [totalIn] = useState(0);
-  const [totalOut] = useState(0);
+  const [showAddEntry, setShowAddEntry] = useState<'cash_in' | 'cash_out' | null>(null);
+  const { entries, summary, loading } = useBookEntries(bookId);
 
   const menuItems = [
     { icon: Settings, label: 'Book Settings' },
@@ -75,17 +89,21 @@ export const BookDetailScreen: React.FC<BookDetailScreenProps> = ({
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-xl font-semibold text-gray-900">Net Balance</h2>
-              <span className="text-2xl font-bold text-gray-900">{balance}</span>
+              <span className={`text-2xl font-bold ${
+                summary.net_balance >= 0 ? 'text-green-600' : 'text-red-600'
+              }`}>
+                {summary.net_balance.toFixed(2)}
+              </span>
             </div>
             
             <div className="flex items-center justify-between">
               <span className="text-gray-700">Total In (+)</span>
-              <span className="text-green-600 font-semibold">{totalIn}</span>
+              <span className="text-green-600 font-semibold">{summary.total_in.toFixed(2)}</span>
             </div>
             
             <div className="flex items-center justify-between">
               <span className="text-gray-700">Total Out (-)</span>
-              <span className="text-red-600 font-semibold">{totalOut}</span>
+              <span className="text-red-600 font-semibold">{summary.total_out.toFixed(2)}</span>
             </div>
           </div>
 
@@ -93,6 +111,7 @@ export const BookDetailScreen: React.FC<BookDetailScreenProps> = ({
             <Button 
               variant="outline" 
               className="w-full text-primary border-primary hover:bg-primary/10"
+              onClick={onViewReports}
             >
               VIEW REPORTS
               <ArrowLeft className="w-4 h-4 ml-2 rotate-180" />
@@ -108,13 +127,63 @@ export const BookDetailScreen: React.FC<BookDetailScreenProps> = ({
           </div>
         </div>
 
-        {/* Empty State */}
-        <div className="text-center py-12">
-          <h3 className="text-xl font-semibold text-gray-700 mb-4">Try adding your first entry</h3>
-          <div className="flex justify-center mb-6">
-            <ArrowLeft className="w-8 h-8 text-primary transform rotate-90" />
+        {/* Entries List */}
+        {loading ? (
+          <div className="text-center py-12">
+            <p className="text-gray-500">Loading entries...</p>
           </div>
-        </div>
+        ) : entries.length > 0 ? (
+          <div className="space-y-4 mb-32">
+            {entries.map((entry) => (
+              <Card key={entry.id} className="p-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-3">
+                    <div className={`rounded-full p-2 ${
+                      entry.type === 'cash_in' ? 'bg-green-100' : 'bg-red-100'
+                    }`}>
+                      {entry.type === 'cash_in' ? (
+                        <Plus className={`w-4 h-4 text-green-600`} />
+                      ) : (
+                        <Minus className={`w-4 h-4 text-red-600`} />
+                      )}
+                    </div>
+                    <div>
+                      <h4 className="font-medium text-gray-900">
+                        {entry.description || entry.category || (entry.type === 'cash_in' ? 'Cash In' : 'Cash Out')}
+                      </h4>
+                      <div className="flex items-center space-x-2 text-sm text-gray-500">
+                        <Calendar className="w-3 h-3" />
+                        <span>{format(new Date(entry.date), 'MMM dd, yyyy')}</span>
+                        {entry.category && (
+                          <>
+                            <span>•</span>
+                            <span>{entry.category}</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className={`font-semibold ${
+                      entry.type === 'cash_in' ? 'text-green-600' : 'text-red-600'
+                    }`}>
+                      {entry.type === 'cash_in' ? '+' : '-'}{entry.amount.toFixed(2)}
+                    </p>
+                  </div>
+                </div>
+              </Card>
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-12 mb-32">
+            <DollarSign className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+            <h3 className="text-xl font-semibold text-gray-700 mb-2">No entries yet</h3>
+            <p className="text-gray-500 mb-6">Start by adding your first cash in or cash out entry</p>
+            <div className="flex justify-center mb-6">
+              <ArrowLeft className="w-8 h-8 text-primary transform rotate-90" />
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Record Income/Expense Labels */}
@@ -132,16 +201,32 @@ export const BookDetailScreen: React.FC<BookDetailScreenProps> = ({
       {/* Cash In/Out Buttons */}
       <div className="fixed bottom-0 left-0 right-0 p-6 bg-white border-t">
         <div className="flex space-x-4">
-          <Button className="flex-1 h-14 bg-green-500 hover:bg-green-600 text-white font-semibold rounded-lg">
+          <Button 
+            className="flex-1 h-14 bg-green-500 hover:bg-green-600 text-white font-semibold rounded-lg"
+            onClick={() => setShowAddEntry('cash_in')}
+          >
             <Plus className="w-6 h-6 mr-2" />
             CASH IN
           </Button>
-          <Button className="flex-1 h-14 bg-red-500 hover:bg-red-600 text-white font-semibold rounded-lg">
+          <Button 
+            className="flex-1 h-14 bg-red-500 hover:bg-red-600 text-white font-semibold rounded-lg"
+            onClick={() => setShowAddEntry('cash_out')}
+          >
             <Minus className="w-6 h-6 mr-2" />
             CASH OUT
           </Button>
         </div>
       </div>
+
+      {/* Add Entry Dialog */}
+      {showAddEntry && (
+        <AddEntryDialog
+          bookId={bookId}
+          type={showAddEntry}
+          open={!!showAddEntry}
+          onClose={() => setShowAddEntry(null)}
+        />
+      )}
 
       {/* Menu Dropdown */}
       {showMenu && (
@@ -156,7 +241,12 @@ export const BookDetailScreen: React.FC<BookDetailScreenProps> = ({
                   className={`w-full justify-start p-3 h-auto ${
                     item.style === 'italic' ? 'italic' : ''
                   }`}
-                  onClick={() => setShowMenu(false)}
+                  onClick={() => {
+                    setShowMenu(false);
+                    if (item.label === 'Book Settings') onBookSettings?.();
+                    else if (item.label === 'Book Activity') onBookActivity?.();
+                    else if (item.label === 'Excel Report') onViewReports?.();
+                  }}
                 >
                   <Icon className="w-4 h-4 mr-3" />
                   {item.label}

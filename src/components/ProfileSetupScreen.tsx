@@ -1,8 +1,12 @@
-import React, { useState } from 'react';
+
+import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { User } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
 
 interface ProfileSetupScreenProps {
   onNext: () => void;
@@ -12,6 +16,69 @@ export const ProfileSetupScreen: React.FC<ProfileSetupScreenProps> = ({ onNext }
   const [fullName, setFullName] = useState('');
   const [businessName, setBusinessName] = useState('');
   const [noBusinessOwned, setNoBusinessOwned] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const { user, profile, refetchProfile } = useAuth();
+
+  // Pre-populate form if profile exists
+  useEffect(() => {
+    if (profile) {
+      setFullName(profile.full_name || '');
+      setBusinessName(profile.business_name || '');
+      setNoBusinessOwned(!profile.business_name);
+    }
+  }, [profile]);
+
+  const handleSaveProfile = async () => {
+    if (!user) {
+      toast.error('User not authenticated');
+      return;
+    }
+    
+    if (!fullName.trim()) {
+      toast.error('Please enter your full name');
+      return;
+    }
+    
+    setLoading(true);
+    try {
+      const profileData = {
+        user_id: user.id,
+        full_name: fullName.trim(),
+        business_name: noBusinessOwned ? null : (businessName.trim() || null)
+      };
+
+      // Use upsert to handle both insert and update cases
+      const { error } = await supabase
+        .from('profiles')
+        .upsert(profileData, {
+          onConflict: 'user_id'
+        });
+
+      if (error) {
+        console.error('Error saving profile:', error);
+        throw error;
+      }
+
+      // Refetch profile to update the auth context
+      await refetchProfile();
+      
+      toast.success('Profile saved successfully!');
+      onNext();
+    } catch (error: any) {
+      console.error('Error saving profile:', error);
+      toast.error(error.message || 'Failed to save profile. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // If profile already exists and has required data, skip to next step
+  useEffect(() => {
+    if (profile && profile.full_name) {
+      // User already has a profile, skip this step
+      onNext();
+    }
+  }, [profile, onNext]);
 
   return (
     <div className="min-h-screen bg-gray-50 px-6 py-8">
@@ -41,7 +108,7 @@ export const ProfileSetupScreen: React.FC<ProfileSetupScreenProps> = ({ onNext }
             <Input
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              placeholder="Farwad"
+              placeholder="Enter your full name"
               className="h-12 border-2 border-primary/20 focus:border-primary"
             />
           </div>
@@ -61,7 +128,12 @@ export const ProfileSetupScreen: React.FC<ProfileSetupScreenProps> = ({ onNext }
             <Checkbox
               id="no-business"
               checked={noBusinessOwned}
-              onCheckedChange={(checked) => setNoBusinessOwned(checked as boolean)}
+              onCheckedChange={(checked) => {
+                setNoBusinessOwned(checked as boolean);
+                if (checked) {
+                  setBusinessName('');
+                }
+              }}
             />
             <label
               htmlFor="no-business"
@@ -74,11 +146,11 @@ export const ProfileSetupScreen: React.FC<ProfileSetupScreenProps> = ({ onNext }
 
         {/* Submit Button */}
         <Button 
-          onClick={onNext}
+          onClick={handleSaveProfile}
           className="w-full mt-12 h-12 text-white font-medium gradient-primary rounded-lg"
-          disabled={!fullName}
+          disabled={!fullName.trim() || loading}
         >
-          GET STARTED
+          {loading ? 'Saving...' : 'GET STARTED'}
         </Button>
       </div>
     </div>

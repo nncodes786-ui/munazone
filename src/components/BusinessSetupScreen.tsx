@@ -1,8 +1,12 @@
-import React, { useState } from 'react';
+
+import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ChevronLeft, Users, Truck, Factory, Briefcase, TrendingUp, Grid3X3 } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
 
 interface BusinessSetupScreenProps {
   onNext: () => void;
@@ -13,6 +17,77 @@ export const BusinessSetupScreen: React.FC<BusinessSetupScreenProps> = ({ onNext
   const [businessName, setBusinessName] = useState('');
   const [businessCategory, setBusinessCategory] = useState('');
   const [businessType, setBusinessType] = useState('retailer');
+  const [loading, setLoading] = useState(false);
+  const { user, profile, refetchProfile } = useAuth();
+
+  // Pre-populate business name from profile
+  useEffect(() => {
+    if (profile?.business_name) {
+      setBusinessName(profile.business_name);
+    }
+  }, [profile]);
+
+  // If user has no business (selected "I don't own a business"), skip this step
+  useEffect(() => {
+    if (profile && profile.business_name === null) {
+      // User indicated they don't own a business, skip to dashboard
+      onNext();
+    }
+  }, [profile, onNext]);
+
+  const handleCreateBusiness = async () => {
+    if (!user) {
+      toast.error('User not authenticated');
+      return;
+    }
+    
+    if (!businessName.trim()) {
+      toast.error('Please enter a business name');
+      return;
+    }
+    
+    setLoading(true);
+    try {
+      // Update profile with business details
+      const { error: profileError } = await supabase
+        .from('profiles')
+        .update({
+          business_name: businessName.trim(),
+        })
+        .eq('user_id', user.id);
+
+      if (profileError) {
+        console.error('Profile update error:', profileError);
+        throw profileError;
+      }
+
+      // Create default business book
+      const { error: bookError } = await supabase
+        .from('books')
+        .insert({
+          user_id: user.id,
+          name: businessName.trim(),
+          description: `${businessType} business book`,
+          currency: 'PKR'
+        });
+
+      if (bookError) {
+        console.error('Book creation error:', bookError);
+        throw bookError;
+      }
+
+      // Refetch profile to update the auth context
+      await refetchProfile();
+
+      toast.success('Business setup completed!');
+      onNext();
+    } catch (error: any) {
+      console.error('Error creating business:', error);
+      toast.error(error.message || 'Failed to setup business. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const businessTypes = [
     { id: 'retailer', label: 'Retailer', icon: Users, selected: true },
@@ -42,7 +117,7 @@ export const BusinessSetupScreen: React.FC<BusinessSetupScreenProps> = ({ onNext
           <Input
             value={businessName}
             onChange={(e) => setBusinessName(e.target.value)}
-            placeholder="Ramplal Motors"
+            placeholder="Enter your business name"
             className="h-12 border-2 border-primary/30 focus:border-primary"
           />
         </div>
@@ -78,7 +153,7 @@ export const BusinessSetupScreen: React.FC<BusinessSetupScreenProps> = ({ onNext
                   onClick={() => setBusinessType(type.id)}
                   className={`p-4 rounded-lg border-2 flex flex-col items-center space-y-2 transition-all ${
                     isSelected
-                      ? 'border-primary bg-primary-light'
+                      ? 'border-primary bg-primary/10'
                       : 'border-gray-200 hover:border-gray-300'
                   }`}
                 >
@@ -99,11 +174,11 @@ export const BusinessSetupScreen: React.FC<BusinessSetupScreenProps> = ({ onNext
 
         {/* Create Business Button */}
         <Button
-          onClick={onNext}
+          onClick={handleCreateBusiness}
           className="w-full h-12 gradient-primary text-white font-medium rounded-lg"
-          disabled={!businessName}
+          disabled={!businessName.trim() || loading}
         >
-          Create Business
+          {loading ? 'Creating...' : 'Create Business'}
         </Button>
       </div>
     </div>
